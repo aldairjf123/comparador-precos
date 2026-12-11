@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#176b4d">
+<meta name="description" content="Compare preços por quilo e litro, mesmo sem internet.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Comparador de Preços</title>
+<style>
+:root{color-scheme:light;--green:#176b4d;--green2:#e7f4ed;--ink:#17231d;--muted:#68756e;--line:#dce5df;--bg:#f4f7f5;--card:#fff;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--green);color:#fff;padding:20px 16px 24px}header h1{margin:0;font-size:1.35rem}header p{margin:5px 0 0;opacity:.88;font-size:.9rem}
+main{max-width:760px;margin:auto;padding:14px 14px 40px}.tabs{display:flex;gap:8px;margin:0 0 14px}.tabs button{flex:1}
+button,input,select{font:inherit}button{border:0;border-radius:12px;padding:12px 14px;background:var(--green);color:#fff;font-weight:650;cursor:pointer}button.secondary{background:#e9efeb;color:var(--ink)}button.danger{background:#fff0ef;color:var(--red)}button.active{outline:3px solid #a6d5bc}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #13291b08}
+h2{font-size:1.05rem;margin:0 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}.field.full{grid-column:1/-1}label{font-size:.82rem;color:var(--muted);font-weight:600}input,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--ink);min-width:0}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.muted{color:var(--muted);font-size:.85rem}.result{background:var(--green2);border-radius:12px;padding:13px;margin-top:12px}.winner{color:var(--green);font-weight:800;font-size:1.12rem}.product{border:1px solid var(--line);border-radius:12px;padding:12px;margin:9px 0}.product-top{display:flex;justify-content:space-between;gap:8px}.product strong{overflow-wrap:anywhere}.price{font-weight:750;white-space:nowrap}.tag{display:inline-block;background:var(--green2);color:var(--green);padding:3px 8px;border-radius:20px;font-size:.72rem;font-weight:750}
+.hidden{display:none!important}.empty{padding:20px;text-align:center;color:var(--muted)}.history-item{border-bottom:1px solid var(--line);padding:10px 0}.status{font-size:.78rem;color:var(--muted);margin-top:12px;text-align:center}
+footer{text-align:center;color:var(--muted);font-size:.75rem;padding:16px}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.card{padding:13px}button{padding:11px 10px}}
+</style>
+</head>
+<body>
+<header><h1>Comparador de Preços</h1><p>Descubra qual produto custa menos por kg ou litro.</p></header>
+<main>
+<div class="tabs">
+<button id="tabKg" class="active" type="button">⚖️ Por kg</button>
+<button id="tabL" class="secondary" type="button">💧 Por litro</button>
+</div>
+<section id="compare">
+<div class="card">
+<h2>Adicionar produto</h2>
+<div class="grid">
+<div class="field full"><label for="pname">Nome do produto</label><input id="pname" placeholder="Ex.: Arroz tipo 1"></div>
+<div class="field"><label for="pprice">Preço (R$)</label><input id="pprice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="24,90"></div>
+<div class="field"><label id="qtyLabel" for="pqty">Peso</label><input id="pqty" type="number" min="0" step="any" inputmode="decimal" placeholder="5"></div>
+<div class="field"><label for="punit">Unidade</label><select id="punit"><option value="kg">Quilos (kg)</option><option value="g">Gramas (g)</option></select></div>
+<div class="field"><label for="pcategory">Categoria (opcional)</label><input id="pcategory" placeholder="Ex.: Mercearia"></div>
+</div>
+<button id="addBtn" style="width:100%">＋ Adicionar produto</button>
+<p class="muted">Você pode cadastrar quantos produtos quiser. O cálculo é convertido automaticamente para kg ou litro.</p>
+</div>
+<div class="card">
+<div class="row"><h2 style="margin:0">Produtos cadastrados</h2><button id="clearBtn" class="danger" type="button">Limpar</button></div>
+<div id="products"></div>
+<div id="ranking"></div>
+</div>
+</section>
+<section id="historySection" class="card">
+<div class="row"><h2 style="margin:0">Histórico de comparações</h2><button id="saveHistory" class="secondary" type="button">Salvar comparação</button></div>
+<div id="history"></div>
+</section>
+<section class="card">
+<h2>Dados e sincronização</h2>
+<p class="muted">Seus dados ficam salvos neste aparelho e continuam disponíveis offline. Para sincronizar entre aparelhos, publique a aplicação e configure um serviço de nuvem (Supabase); isso ainda não está ativado nesta versão.</p>
+<div class="row">
+<button id="exportBtn" class="secondary" type="button">Exportar backup</button>
+<button id="importBtn" class="secondary" type="button">Importar backup</button>
+<input id="fileInput" type="file" accept="application/json" class="hidden">
+</div>
+<p class="status" id="status">Salvo neste aparelho • Pronto para uso offline após a primeira abertura online.</p>
+</section>
+<footer>Comparador de Preços • Seus dados ficam no seu aparelho.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let mode='kg', products=JSON.parse(localStorage.getItem('cp_products')||'[]'), history=JSON.parse(localStorage.getItem('cp_history')||'[]');
+function persist(){localStorage.setItem('cp_products',JSON.stringify(products));localStorage.setItem('cp_history',JSON.stringify(history));$('status').textContent='Salvo neste aparelho • '+(navigator.onLine?'Online':'Offline');}
+function money(n){return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+function unitLabel(){return mode==='kg'?'kg':'L';}
+function factor(unit){return (mode==='kg'&&unit==='g')||(mode==='L'&&unit==='ml')?0.001:1;}
+function valid(p){const q=Number(p.qty)*factor(p.unit);const price=Number(p.price);return q>0&&price>0&&Number.isFinite(price/q);}
+function unitPrice(p){return Number(p.price)/(Number(p.qty)*factor(p.unit));}
+function setMode(m){mode=m;$('tabKg').className=m==='kg'?'active':'secondary';$('tabL').className=m==='L'?'active':'secondary';$('qtyLabel').textContent=m==='kg'?'Peso':'Volume';$('punit').innerHTML=m==='kg'?'<option value="kg">Quilos (kg)</option><option value="g">Gramas (g)</option>':'<option value="L">Litros (L)</option><option value="ml">Mililitros (ml)</option>';render();}
+$('tabKg').onclick=()=>setMode('kg');$('tabL').onclick=()=>setMode('L');
+$('addBtn').onclick=()=>{const name=$('pname').value.trim(),price=Number($('pprice').value),qty=Number($('pqty').value),unit=$('punit').value;if(!name||price<=0||qty<=0){alert('Informe nome, preço e quantidade válidos.');return;}products.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name,price,qty,unit,category:$('pcategory').value.trim(),mode,createdAt:new Date().toISOString()});$('pname').value=$('pprice').value=$('pqty').value=$('pcategory').value='';persist();render();};
+function render(){const list=products.filter(p=>p.mode===mode&&valid(p)).sort((a,b)=>unitPrice(a)-unitPrice(b));$('products').innerHTML=products.filter(p=>p.mode===mode).map(p=>`<div class="product"><div class="product-top"><strong>${esc(p.name)}</strong><span class="price">${money(Number(p.price))}</span></div><div class="muted">${p.qty} ${p.unit}${p.category?' • '+esc(p.category):''}</div><div class="row" style="margin-top:8px"><span> ${valid(p)?money(unitPrice(p))+'/'+unitLabel():'Dados inválidos'}</span><button class="danger" style="flex:0 0 auto;padding:7px 10px" data-del="${p.id}">Remover</button></div></div>`).join('')||'<div class="empty">Nenhum produto cadastrado nesta unidade.</div>';
+document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{products=products.filter(p=>p.id!==b.dataset.del);persist();render();});
+$('ranking').innerHTML=list.length?`<div class="result"><div class="tag">MELHOR CUSTO-BENEFÍCIO</div><div class="winner">${esc(list[0].name)}</div><div class="winner">${money(unitPrice(list[0]))} / ${unitLabel()}</div><p class="muted">Ranking do menor para o maior preço por ${mode==='kg'?'quilo':'litro'}.</p></div>${list.map((p,i)=>`<div class="history-item"><strong>${i+1}º — ${esc(p.name)}</strong><span style="float:right">${money(unitPrice(p))}/${unitLabel()}</span></div>`).join('')}`:'<p class="empty">Cadastre pelo menos um produto válido para ver o ranking.</p>';renderHistory();}
+function renderHistory(){$('history').innerHTML=history.length?history.slice().reverse().map(h=>`<div class="history-item"><strong>${new Date(h.date).toLocaleString('pt-BR')}</strong><div class="muted">${h.mode==='kg'?'Comparação por kg':'Comparação por litro'} • ${h.count} produtos • Melhor: ${esc(h.winner||'—')} (${h.best?money(h.best):'—'})</div></div>`).join(''):'<p class="empty">Seu histórico aparecerá aqui quando salvar uma comparação.</p>';}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('saveHistory').onclick=()=>{const list=products.filter(p=>p.mode===mode&&valid(p)).sort((a,b)=>unitPrice(a)-unitPrice(b));if(!list.length){alert('Adicione produtos válidos antes de salvar.');return;}history.push({date:new Date().toISOString(),mode,count:list.length,winner:list[0].name,best:unitPrice(list[0])});persist();renderHistory();};
+$('clearBtn').onclick=()=>{if(confirm('Remover todos os produtos cadastrados?')){products=products.filter(p=>p.mode!==mode);persist();render();}};
+$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({products,history},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-comparador-precos.json';a.click();URL.revokeObjectURL(a.href);};
+$('importBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data.products)||!Array.isArray(data.history))throw Error();products=data.products;history=data.history;persist();render();alert('Backup importado com sucesso.');}catch{alert('Não foi possível importar esse arquivo.');}e.target.value='';};
+window.addEventListener('online',persist);window.addEventListener('offline',persist);
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+render();
+</script>
+</body></html>

@@ -1,0 +1,11 @@
+{
+  "name": "Comparador de Preços",
+  "short_name": "Comparador",
+  "description": "Compare preços por quilo e litro.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#176b4d",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
